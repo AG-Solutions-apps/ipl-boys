@@ -57,7 +57,12 @@ class ApiService {
   }
 
   /// Sign Up / Register New User
-  Future<Map<String, dynamic>> signup(String email, String password, String displayName) async {
+  Future<Map<String, dynamic>> signup(String email, String password, String displayName, {
+    required String mobile,
+    required String teamName,
+    String? leagueName,
+    String? leagueId,
+  }) async {
     try {
       final uri = Uri.parse('${AppConfig.cleanBaseUrl}/auth/signup');
       final response = await _client.post(
@@ -66,6 +71,11 @@ class ApiService {
         body: jsonEncode({
           'email': email.trim(),
           'password': password,
+          'mobile': mobile,
+          'team_name': teamName,
+          'league_lead': leagueName != null,
+          if (leagueName != null) 'league_name': leagueName,
+          if (leagueId != null) 'league_id': leagueId,
           'options': {
             'data': {
               'display_name': displayName.trim(),
@@ -90,6 +100,22 @@ class ApiService {
     }
   }
 
+  Future<List<dynamic>> leagueRequests({String? id, bool? approve}) async {
+    final base = '${AppConfig.cleanBaseUrl}/league-requests';
+    final response = await (id == null
+        ? _client.get(Uri.parse(base), headers: _headers)
+        : _client.post(
+            Uri.parse('$base/${Uri.encodeComponent(id)}'),
+            headers: _headers,
+            body: jsonEncode({'approve': approve}),
+          )).timeout(const Duration(seconds: 15));
+    final data = jsonDecode(response.body);
+    if (response.statusCode >= 400) {
+      throw Exception(data['message'] ?? 'Unable to update league requests');
+    }
+    return id == null ? data as List<dynamic> : const [];
+  }
+
   Future<void> logout() async {
     try {
       await _client.post(Uri.parse('${AppConfig.cleanBaseUrl}/auth/logout'), headers: _headers)
@@ -109,6 +135,20 @@ class ApiService {
     final user = decoded is Map ? decoded['user'] : null;
     if (user is! Map<String, dynamic>) throw Exception('Session is invalid');
     return user;
+  }
+
+  Future<void> setupLeadTeam(String teamName, {String? profileId}) async {
+    final response = await _client.post(
+      Uri.parse('${AppConfig.cleanBaseUrl}/auth/lead-team'),
+      headers: _headers,
+      body: jsonEncode({
+        'team_name': teamName,
+        if (profileId != null) 'profile_id': profileId,
+      }),
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    final data = jsonDecode(response.body);
+    throw Exception(data['error'] ?? data['message'] ?? 'Could not create your team.');
   }
 
   /// Core Dynamic GET query builder for any table
@@ -267,6 +307,65 @@ class ApiService {
     return list.map((json) => PlayerMatchStat.fromJson(json as Map<String, dynamic>)).toList();
   }
 
+  Future<Map<String, dynamic>> auction(
+    String profileId, {
+    Map<String, dynamic>? action,
+    bool catalog = false,
+  }) async {
+    final league = Uri.encodeComponent(profileId);
+    final uri = Uri.parse('${AppConfig.cleanBaseUrl}/leagues/$league/auction')
+        .replace(queryParameters: catalog ? {'catalog': '1'} : null);
+    final response = await (action == null
+            ? _client.get(uri, headers: _headers)
+            : _client.post(uri, headers: _headers, body: jsonEncode(action)))
+        .timeout(const Duration(seconds: 12));
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['message'] ?? 'Unable to contact the auction.');
+    }
+    return data;
+  }
+
+  Future<List<Map<String, dynamic>>> getIplFixtures() =>
+      _getIplRows('ipl-fixtures');
+
+  Future<List<Map<String, dynamic>>> getIplMatchStats(
+    String profileId, {
+    String? playerId,
+    int? matchNumber,
+  }) => _getIplRows('ipl-match-stats', {
+    'profile_id': profileId,
+    if (playerId != null) 'player_id': playerId,
+    if (matchNumber != null) 'match_number': '$matchNumber',
+  });
+
+  Future<List<Map<String, dynamic>>> _getIplRows(
+    String path, [
+    Map<String, String>? query,
+  ]) async {
+    final uri = Uri.parse('${AppConfig.cleanBaseUrl}/$path')
+        .replace(queryParameters: query);
+    final response = await _client.get(uri, headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw StateError('IPL details are unavailable (${response.statusCode}).');
+    }
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> getSeasonScoreboard(String profileId) async {
+    final uri = Uri.parse('${AppConfig.cleanBaseUrl}/scoreboard').replace(
+      queryParameters: {'profile_id': profileId},
+    );
+    final response = await _client
+        .get(uri, headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw StateError('Unable to load scoreboard (${response.statusCode})');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   /// Fetch Team Gameweek Scores (Leaderboard) dynamically
   Future<List<Map<String, dynamic>>> getTeamScores({String? profileId, String? gameweekId}) async {
     final filters = <String, String>{};
@@ -313,11 +412,11 @@ class ApiService {
   }
 
   /// Execute Trade RPC
-  Future<bool> executeTrade(String tradeId) async {
-    return await callRpc('execute_trade', {'trade_id': tradeId});
+  Future<String?> executeTrade(String tradeId) {
+    return _tradeRequest('execute_trade', {'trade_id': tradeId});
   }
 
-  Future<bool> createTrade({
+  Future<String?> createTrade({
     required String profileId,
     required String fromTeamId,
     required String toTeamId,
@@ -326,9 +425,10 @@ class ApiService {
     required int moneyFrom,
     required int moneyTo,
     required bool isPermanent,
+    String? gameweek,
     String? loanStartGameweek,
     String? loanEndGameweek,
-  }) => callRpc('create_trade', {
+  }) => _tradeRequest('create_trade', {
         'profile_id': profileId,
         'from_team_id': fromTeamId,
         'to_team_id': toTeamId,
@@ -337,9 +437,25 @@ class ApiService {
         'money_from': moneyFrom,
         'money_to': moneyTo,
         'is_permanent': isPermanent,
+        if (gameweek != null) 'gameweek': gameweek,
         if (!isPermanent) 'gameweek_loan_start': loanStartGameweek,
         if (!isPermanent) 'gameweek_loan_end': loanEndGameweek,
       });
+
+  Future<String?> _tradeRequest(String functionName, Map<String, dynamic> params) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('${AppConfig.cleanBaseUrl}/rpc/$functionName'),
+        headers: _headers,
+        body: jsonEncode(params),
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode >= 200 && response.statusCode < 300) return null;
+      final data = jsonDecode(response.body);
+      return (data['error'] ?? data['message'] ?? 'Trade request failed').toString();
+    } catch (_) {
+      return 'Could not confirm the trade request. Refresh the Trades Hub to check its status.';
+    }
+  }
 
   /// Execute Remote Procedure Call
   Future<bool> callRpc(String functionName, Map<String, dynamic> params) async {

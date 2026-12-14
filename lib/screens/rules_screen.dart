@@ -28,7 +28,8 @@ class _RulesScreenState extends State<RulesScreen> {
     setState(() => _isLoading = true);
     final auth = Provider.of<AuthService>(context, listen: false);
 
-    final comments = await _api.getCommissionComments(profileId: auth.activeProfileId);
+    final comments =
+        await _api.getCommissionComments(profileId: auth.activeProfileId);
     final bonuses = await _api.getAdminBonuses(profileId: auth.activeProfileId);
 
     if (mounted) {
@@ -54,7 +55,8 @@ class _RulesScreenState extends State<RulesScreen> {
       ),
       drawer: const AppDrawer(),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryNeon))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.primaryNeon))
           : RefreshIndicator(
               onRefresh: _loadDynamicRulesData,
               color: AppTheme.primaryNeon,
@@ -63,7 +65,8 @@ class _RulesScreenState extends State<RulesScreen> {
                 children: [
                   // Dynamic Commissioner Announcements if available
                   if (_commissionComments.isNotEmpty) ...[
-                    _dynamicSectionHeader('COMMISSIONER ANNOUNCEMENTS', AppTheme.accentGold),
+                    _dynamicSectionHeader(
+                        'COMMISSIONER ANNOUNCEMENTS', AppTheme.accentGold),
                     ..._commissionComments.map((c) {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -74,12 +77,17 @@ class _RulesScreenState extends State<RulesScreen> {
                             children: [
                               Text(
                                 c['title']?.toString() ?? 'Official Notice',
-                                style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.accentGold),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.accentGold),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                c['comment']?.toString() ?? c['content']?.toString() ?? '',
-                                style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                                c['comment']?.toString() ??
+                                    c['content']?.toString() ??
+                                    '',
+                                style: const TextStyle(
+                                    color: AppTheme.textPrimary, fontSize: 13),
                               ),
                             ],
                           ),
@@ -91,15 +99,21 @@ class _RulesScreenState extends State<RulesScreen> {
 
                   // Dynamic Admin Bonuses if configured in database
                   if (_adminBonuses.isNotEmpty) ...[
-                    _dynamicSectionHeader('LEAGUE SPECIAL BONUSES', AppTheme.accentPurple),
+                    _dynamicSectionHeader(
+                        'LEAGUE SPECIAL BONUSES', AppTheme.accentPurple),
                     ..._adminBonuses.map((b) {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
-                          title: Text(b['reason']?.toString() ?? 'Bonus Point Rule', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          title: Text(
+                              b['reason']?.toString() ?? 'Bonus Point Rule',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
                           trailing: Text(
                             '+${b['points'] ?? 0} pts',
-                            style: const TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                color: AppTheme.accentGreen,
+                                fontWeight: FontWeight.bold),
                           ),
                         ),
                       );
@@ -107,42 +121,42 @@ class _RulesScreenState extends State<RulesScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // Standard Fantasy Rules (Dynamic Rendering)
                   _ruleSection('BATTING POINTS', [
-                    _ruleRow('Run Scored', '+1 pt'),
-                    _ruleRow('Boundary (Four)', '+1 bonus pt'),
-                    _ruleRow('Over Boundary (Six)', '+2 bonus pts'),
-                    _ruleRow('30 Run Milestone', '+4 bonus pts'),
-                    _ruleRow('Half Century (50 Runs)', '+8 bonus pts'),
-                    _ruleRow('Century (100 Runs)', '+16 bonus pts'),
-                    _ruleRow('Duck (Dismissed on 0)', '-2 pts'),
+                    _ruleRow('Run scored', '+1'),
+                    _ruleRow('Highest run milestone: 30 / 50 / 75 / 100',
+                        '+5 / +15 / +20 / +30'),
+                    _ruleRow('Duck (dismissed after facing a ball)', '−5'),
+                    _ruleRow(
+                        'Strike rate (10+ balls): below 100 / 100–149.99 / 150–169.99 / 170–199.99 / 200–249.99 / 250+',
+                        '−10 / 0 / +5 / +10 / +20 / +25'),
                   ]),
                   const SizedBox(height: 16),
                   _ruleSection('BOWLING POINTS', [
-                    _ruleRow('Wicket (Excl. Run Out)', '+25 pts'),
-                    _ruleRow('Maiden Over', '+8 pts'),
-                    _ruleRow('3 Wicket Haul', '+4 bonus pts'),
-                    _ruleRow('4 Wicket Haul', '+8 bonus pts'),
-                    _ruleRow('5 Wicket Haul', '+16 bonus pts'),
-                    _ruleRow('Economy < 5.0 RPO', '+6 pts'),
-                    _ruleRow('Economy > 10.0 RPO', '-2 pts'),
+                    _ruleRow('Bowler-credited wicket', '+20'),
+                    _ruleRow('Maiden over', '+10'),
+                    _ruleRow('Highest wicket milestone: 2 / 3 / 4 / 5+',
+                        '+5 / +10 / +15 / +25'),
+                    _ruleRow(
+                        'Economy (7+ legal balls): up to 4 / 6 / 8 / 12 / above 12',
+                        '+30 / +25 / +15 / 0 / −10'),
                   ]),
                   const SizedBox(height: 16),
-                  _ruleSection('FIELDING POINTS', [
-                    _ruleRow('Catch', '+8 pts'),
-                    _ruleRow('Stumping', '+12 pts'),
-                    _ruleRow('Run Out (Direct Hit)', '+12 pts'),
-                    _ruleRow('Run Out (Thrower / Catcher)', '+6 pts each'),
-                    _ruleRow('3 Catches in Match', '+4 bonus pts'),
+                  _ruleSection('FIELDING & BONUSES', [
+                    _ruleRow('Catch or stumping', '+10'),
+                    _ruleRow('Run-out: direct / shared', '+10 / +5 each'),
+                    _ruleRow('Player of the match', '+20'),
+                    _ruleRow('Hat-trick / six sixes', '+100 / +200'),
+                    _ruleRow('Franchise win / tie', '+50 / +25'),
+                    _ruleRow('Negative points', 'League setting'),
                   ]),
                   const SizedBox(height: 16),
                   _ruleSection('CAPTAINS & CHIPS', [
-                    _ruleRow('Captain (C)', '2x Multiplier on Total Pts'),
-                    _ruleRow('Vice-Captain (VC)', '1.5x Multiplier on Total Pts'),
-                    _ruleRow('Triple Captain (TC)', '3x Multiplier on Captain'),
-                    _ruleRow('H11 (Heavy 11)', 'Only top 11 scores count'),
-                    _ruleRow('MMC (Money Money)', 'Bonus auction cash rewards'),
-                    _ruleRow('Straddle', 'Steal opponent points bonus'),
+                    _ruleRow('Captain (C)', '2×'),
+                    _ruleRow('Vice-captain (VC)', '1.5×'),
+                    _ruleRow('Triple Captain', '3× captain'),
+                    _ruleRow('Heavy 11', 'Best 11, with C and VC included'),
+                    _ruleRow('MMC', 'Mirror an eligible opponent player'),
+                    _ruleRow('Straddle', 'League-recorded points transfer'),
                   ]),
                 ],
               ),
@@ -155,7 +169,11 @@ class _RulesScreenState extends State<RulesScreen> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 1),
+        style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1),
       ),
     );
   }
@@ -169,7 +187,11 @@ class _RulesScreenState extends State<RulesScreen> {
           children: [
             Text(
               title,
-              style: const TextStyle(color: AppTheme.primaryNeon, fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1),
+              style: const TextStyle(
+                  color: AppTheme.primaryNeon,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1),
             ),
             const SizedBox(height: 12),
             const Divider(color: AppTheme.border, height: 1),
@@ -187,8 +209,18 @@ class _RulesScreenState extends State<RulesScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(rule, style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13)),
-          Text(points, style: const TextStyle(color: AppTheme.accentGreen, fontSize: 13, fontWeight: FontWeight.bold)),
+          Expanded(
+              child: Text(rule,
+                  style: const TextStyle(
+                      color: AppTheme.textPrimary, fontSize: 13))),
+          const SizedBox(width: 12),
+          Flexible(
+              child: Text(points,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                      color: AppTheme.accentGreen,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold))),
         ],
       ),
     );

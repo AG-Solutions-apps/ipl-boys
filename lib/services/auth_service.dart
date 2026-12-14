@@ -10,6 +10,7 @@ class AuthService extends ChangeNotifier {
   String _activeProfileId = AppConfig.defaultProfileId;
   String _activeProfileName = AppConfig.defaultProfileName;
   Map<String, String> _availableProfiles = {};
+  final Map<String, String> _leagueCodes = {};
 
   Map<String, dynamic>? _currentUser;
   String? _authToken;
@@ -29,6 +30,22 @@ class AuthService extends ChangeNotifier {
     }
     return _currentUser!['role'] == 'app_admin' || _currentUser!['role'] == 'profile_admin';
   }
+  bool get isAppAdmin => _hasRole('app_admin');
+  bool get isProfileAdmin => _hasRole('profile_admin');
+  String? get activeLeagueCode => _leagueCodes[_activeProfileId];
+  String? get activeTeamId {
+    final user = _currentUser;
+    if (user == null || user['assigned_profile_id']?.toString() != _activeProfileId) {
+      return null;
+    }
+    return user['assigned_team_id']?.toString();
+  }
+
+  bool _hasRole(String role) {
+    final roles = _currentUser?['roles'];
+    return roles is List ? roles.contains(role) : _currentUser?['role'] == role;
+  }
+
   bool get isLoading => _isLoading;
   bool get isLoggedIn => _currentUser != null && !_isGuest;
   bool get isApproved => _currentUser?['approved'] == true || _currentUser?['approved'] == 1;
@@ -42,7 +59,7 @@ class AuthService extends ChangeNotifier {
     await _loadPreferences();
     if (_authToken != null && _authToken!.isNotEmpty) {
       try {
-        _currentUser = await _api.getCurrentUser();
+        _currentUser = await _loadAccountWithLeadTeam();
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_session', jsonEncode(_currentUser));
       } catch (_) {
@@ -86,14 +103,23 @@ class AuthService extends ChangeNotifier {
 
   /// Dynamically load all League Profiles directly from the live API
   Future<void> fetchLiveProfiles() async {
+    final assigned = _currentUser?['assigned_profile_id']?.toString();
+    if (!isAppAdmin && assigned != null && assigned != _activeProfileId) {
+      _activeProfileId = assigned;
+      _activeProfileName = 'League';
+    }
     try {
       final list = await _api.getProfiles();
+      _availableProfiles = {};
+      _leagueCodes.clear();
       if (list.isNotEmpty) {
         final Map<String, String> map = {};
         for (final item in list) {
           final id = item['id']?.toString() ?? '';
           final name = item['name']?.toString() ?? item['display_name']?.toString() ?? id;
-          if (id.isNotEmpty) {
+          if (id.isNotEmpty && (isAppAdmin || assigned == null || assigned == id)) {
+            final code = item['join_code']?.toString();
+            if (code != null && code.isNotEmpty) _leagueCodes[id] = code;
             map[id] = name;
           }
         }
@@ -117,6 +143,7 @@ class AuthService extends ChangeNotifier {
 
   /// Switch the active fantasy league profile dynamically
   Future<void> switchProfile(String newProfileId) async {
+    if (!_availableProfiles.containsKey(newProfileId)) return;
     _activeProfileId = newProfileId;
     _activeProfileName = _availableProfiles[newProfileId] ?? 'League $newProfileId';
 
@@ -151,8 +178,14 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Sign Up with real backend API
-  Future<Map<String, dynamic>> signup(String email, String password, String displayName) async {
-    final res = await _api.signup(email, password, displayName);
+  Future<Map<String, dynamic>> signup(String email, String password, String displayName, {
+    required String mobile,
+    required String teamName,
+    String? leagueName,
+    String? leagueId,
+  }) async {
+    final res = await _api.signup(email, password, displayName,
+        mobile: mobile, teamName: teamName, leagueName: leagueName, leagueId: leagueId);
     if (res['success'] == true) {
       final data = res['data'] as Map<String, dynamic>;
       final user = data['user'] as Map<String, dynamic>;
@@ -174,6 +207,36 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>> _loadAccountWithLeadTeam() async {
+    final account = await _api.getCurrentUser();
+    final roles = account['roles'];
+    final savedName = account['requested_team_name']?.toString().trim();
+    if (roles is! List ||
+        !roles.contains('profile_admin') ||
+        account['league_request_status'] != 'approved' ||
+        account['assigned_profile_id'] == null ||
+        account['assigned_team_id'] != null ||
+        savedName == null ||
+        savedName.isEmpty) {
+      return account;
+    }
+
+    try {
+      await _api.setupLeadTeam(savedName);
+      return await _api.getCurrentUser();
+    } catch (error) {
+      debugPrint('Could not restore the lead team: $error');
+      return account;
+    }
+  }
+
+  Future<void> refreshSession() async {
+    _currentUser = await _loadAccountWithLeadTeam();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_session', jsonEncode(_currentUser));
+    await fetchLiveProfiles();
+  }
+
   /// Continue as Guest without logging in
   void continueAsGuest() {
     _isGuest = true;
@@ -186,6 +249,8 @@ class AuthService extends ChangeNotifier {
     _currentUser = null;
     _authToken = null;
     _isGuest = false;
+    _availableProfiles = {};
+    _leagueCodes.clear();
     ApiService.authToken = null;
 
     final prefs = await SharedPreferences.getInstance();
