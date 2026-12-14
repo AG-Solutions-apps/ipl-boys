@@ -45,7 +45,7 @@ class IplFplApp extends StatelessWidget {
         return MaterialApp(
           title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.darkTheme,
+          theme: AppTheme.lightTheme,
           home: startScreen,
         );
       },

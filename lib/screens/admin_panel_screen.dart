@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../config/app_config.dart';
 import '../services/api_service.dart';
@@ -71,7 +72,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _isTesting ? null : _testConnection,
                       icon: _isTesting
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : const Icon(Icons.speed),
                       label: const Text('TEST LIVE CONNECTION'),
                     ),
@@ -92,6 +93,57 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // League Leader Invite Code Card
+          if (auth.isProfileAdmin && auth.activeLeagueCode != null) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'LEAGUE INVITE ID (LEADER)',
+                      style: TextStyle(color: AppTheme.accentGreen, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SelectableText(
+                            auth.activeLeagueCode!,
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            final code = auth.activeLeagueCode!;
+                            await Clipboard.setData(ClipboardData(text: code));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('League ID "$code" copied!'),
+                                  backgroundColor: AppTheme.accentGreen,
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          label: const Text('Copy ID'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // Dynamic Active League Switcher
           Card(

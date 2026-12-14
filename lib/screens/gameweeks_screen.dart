@@ -3,6 +3,7 @@ import '../models/gameweek.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
+import 'ipl_details_screen.dart';
 
 class GameweeksScreen extends StatefulWidget {
   const GameweeksScreen({super.key});
@@ -15,6 +16,8 @@ class _GameweeksScreenState extends State<GameweeksScreen> {
   final ApiService _api = ApiService();
   bool _isLoading = true;
   List<Gameweek> _gameweeks = [];
+  List<IplRow> _fixtures = [];
+  bool _fixtureError = false;
 
   @override
   void initState() {
@@ -25,9 +28,18 @@ class _GameweeksScreenState extends State<GameweeksScreen> {
   Future<void> _loadGameweeks() async {
     setState(() => _isLoading = true);
     final list = await _api.getGameweeks();
+    List<IplRow> fixtures = [];
+    var fixtureError = false;
+    try {
+      fixtures = await _api.getIplFixtures();
+    } catch (_) {
+      fixtureError = true;
+    }
     if (mounted) {
       setState(() {
         _gameweeks = list;
+        _fixtures = fixtures;
+        _fixtureError = fixtureError;
         _isLoading = false;
       });
     }
@@ -47,7 +59,8 @@ class _GameweeksScreenState extends State<GameweeksScreen> {
       ),
       drawer: const AppDrawer(),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryNeon))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppTheme.primaryNeon))
           : _gameweeks.isEmpty
               ? const Center(child: Text('No gameweeks found.'))
               : ListView.builder(
@@ -55,22 +68,55 @@ class _GameweeksScreenState extends State<GameweeksScreen> {
                   itemCount: _gameweeks.length,
                   itemBuilder: (context, index) {
                     final gw = _gameweeks[index];
+                    final fixtures = _fixtures.where((fixture) {
+                      final date = fixture['date'] as String;
+                      return gw.startDate != null &&
+                          gw.endDate != null &&
+                          date.compareTo(gw.startDate!
+                                  .split('T')
+                                  .first
+                                  .split(' ')
+                                  .first) >=
+                              0 &&
+                          date.compareTo(gw.endDate!
+                                  .split('T')
+                                  .first
+                                  .split(' ')
+                                  .first) <=
+                              0;
+                    }).toList();
 
                     return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 6),
                       child: ListTile(
+                        onTap: _fixtureError
+                            ? _loadGameweeks
+                            : () => Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => GameweekFixturesScreen(
+                                          gameweek: gw, fixtures: fixtures)),
+                                ),
                         leading: Container(
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: gw.isActive ? AppTheme.accentGreen.withOpacity(0.15) : AppTheme.surface,
+                            color: gw.isActive
+                                ? AppTheme.accentGreen.withValues(alpha: 0.15)
+                                : AppTheme.surface,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: gw.isActive ? AppTheme.accentGreen : AppTheme.border),
+                            border: Border.all(
+                                color: gw.isActive
+                                    ? AppTheme.accentGreen
+                                    : AppTheme.border),
                           ),
                           child: Center(
                             child: Icon(
                               gw.isLocked ? Icons.lock : Icons.lock_open,
-                              color: gw.isLocked ? AppTheme.accentGold : AppTheme.accentGreen,
+                              color: gw.isLocked
+                                  ? AppTheme.accentGold
+                                  : AppTheme.accentGreen,
                               size: 20,
                             ),
                           ),
@@ -79,32 +125,37 @@ class _GameweeksScreenState extends State<GameweeksScreen> {
                           children: [
                             Text(
                               gw.name,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                             if (gw.isActive) ...[
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: AppTheme.accentGreen,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: const Text(
                                   'ACTIVE',
-                                  style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
                           ],
                         ),
                         subtitle: Text(
-                          '${gw.gameCount} Matches • ${gw.isLocked ? "Locked" : "Open for lineups"}',
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                          _fixtureError
+                              ? 'Fixtures unavailable · tap to retry'
+                              : '${fixtures.length} fixtures · ${gw.isLocked ? "Locked" : "Open for lineups"}',
+                          style: const TextStyle(
+                              color: AppTheme.textMuted, fontSize: 12),
                         ),
-                        trailing: Icon(
-                          gw.isComplete ? Icons.check_circle : Icons.schedule,
-                          color: gw.isComplete ? AppTheme.accentGreen : AppTheme.textMuted,
-                        ),
+                        trailing: const Icon(Icons.chevron_right),
                       ),
                     );
                   },
@@ -112,4 +163,3 @@ class _GameweeksScreenState extends State<GameweeksScreen> {
     );
   }
 }
-

@@ -167,15 +167,15 @@ class AppDrawer extends StatelessWidget {
                 ),
                 _navItem(
                   context,
-                  icon: Icons.sports_cricket_outlined,
-                  title: 'Squad Builder',
-                  destination: const SquadBuilderScreen(),
-                ),
-                _navItem(
-                  context,
                   icon: Icons.storefront_outlined,
                   title: 'Marketplace',
                   destination: const MarketplaceScreen(),
+                ),
+                _navItem(
+                  context,
+                  icon: Icons.sports_cricket_outlined,
+                  title: 'Squad Builder',
+                  destination: const SquadBuilderScreen(),
                 ),
                 _navItem(
                   context,

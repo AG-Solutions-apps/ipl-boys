@@ -26,16 +26,25 @@ class Gameweek {
   factory Gameweek.fromJson(Map<String, dynamic> json) {
     return Gameweek(
       id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
+      name: (json['name']?.toString() ?? '').trim().isNotEmpty
+          ? json['name'].toString()
+          : json['number'] == null
+              ? 'Gameweek'
+              : "Gameweek ${json['number']}",
       gameCount: int.tryParse(json['game_count']?.toString() ?? '1') ?? 1,
-      isActive: json['is_active'] == true || json['is_active'] == 1 || json['is_active'] == '1',
-      isLocked: json['is_locked'] == true || json['is_locked'] == 1 || json['is_locked'] == '1',
-      lockTime: json['lock_time']?.toString(),
+      isActive: json['is_active'] == true ||
+          json['is_active'] == 1 ||
+          json['is_active'] == '1',
+      isLocked: json['is_locked'] == true ||
+          json['is_locked'] == 1 ||
+          json['is_locked'] == '1',
+      lockTime: (json['lock_time'] ?? json['deadline'])?.toString(),
       startDate: json['start_date']?.toString(),
       endDate: json['end_date']?.toString(),
       number: int.tryParse(json['number']?.toString() ?? ''),
-      isComplete: json['is_complete'] == true || json['is_complete'] == 1 || json['is_complete'] == '1',
+      isComplete: json['is_complete'] == true ||
+          json['is_complete'] == 1 ||
+          json['is_complete'] == '1',
     );
   }
 }
-
